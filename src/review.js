@@ -636,6 +636,7 @@ function exportJournal() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function renderJournal() {
+  dashboardReset();
   view = "journal";
   refreshNav();
   const entries = STUDY_TICKETS.map(i => ({ l: L[i], i, s: data.sessions[i] })).filter(

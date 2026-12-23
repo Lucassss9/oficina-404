@@ -1800,7 +1800,7 @@ function refreshNav() {
       (t) => {
         const track = TRACKS[t];
         const units = trackTickets(t).map(i => ({ l: L[i], i }));
-        return `<div class="track-title"><span>SPRINT ${sprintNumber(t)} · ${esc(track.name)}</span><span>${units.filter((x) => data.sessions[x.i]?.done).length}/${units.length}</span></div>${units.map(({ l, i }) => `<button class="lesson-link ${view === "lesson" && i === current ? "active" : ""} ${data.sessions[i]?.done ? "complete" : ""}" data-lesson="${i}" ${unlocked(i) ? "" : "disabled"}><span class="num">${ticketNumber(i)}</span><span>${esc(l.title)}</span><span class="status">${data.sessions[i]?.done ? "✓" : unlocked(i) ? "›" : "·"}</span></button>`).join("")}`;
+        return `<div class="track-title"><span>SPRINT ${sprintNumber(t)} · ${esc(track.name)}</span><span>${units.filter((x) => data.sessions[x.i]?.done).length}/${units.length}</span></div>${t===2?'<button class="lesson-link" data-cyber-prep-nav><span class="num">00</span><span>Do absoluto zero · preparação</span><span class="status">›</span></button>':""}${units.map(({ l, i }) => `<button class="lesson-link ${view === "lesson" && i === current ? "active" : ""} ${data.sessions[i]?.done ? "complete" : ""}" data-lesson="${i}" ${unlocked(i) ? "" : "disabled"}><span class="num">${ticketNumber(i)}</span><span>${esc(l.title)}</span><span class="status">${data.sessions[i]?.done ? "✓" : unlocked(i) ? "›" : "·"}</span></button>`).join("")}`;
       },
     ).join(
       "",
@@ -1847,7 +1847,7 @@ function welcome() {
   };
   $("beginBtn").onclick = () => begin(recommendedTicket() >= 0 ? recommendedTicket() : (unlocked(data.last) ? data.last : 0));
   $("javaTrack").onclick = () => begin(firstTrack(1));
-  $("cyberTrack").onclick = () => begin(firstTrack(2));
+  $("cyberTrack").onclick = () => { saveProfile(); showCyberPrimer(); };
   $("logicTrack").onclick = () => begin(firstTrack(3));
   $("sqlTrack").onclick = () => begin(firstTrack(4));
   $("closeWelcome").onclick = () => {
@@ -1890,6 +1890,7 @@ function renderLesson() {
     .querySelectorAll("[data-stage]")
     .forEach((b) => (b.onclick = () => goStage(Number(b.dataset.stage))));
   renderStage();
+  focusPane();
 }
 function navBar(nextText = "Avançar →", disabled = false) {
   return `<div class="next-bar"><button id="backStage" class="secondary" ${stage === 0 ? "disabled" : ""}>← Voltar</button><button id="forwardStage" class="primary" ${disabled ? "disabled" : ""}>${esc(nextText)}</button></div>`;
@@ -2437,6 +2438,7 @@ function recallDailyCount(now=new Date()) {
   return Object.values(data.sessions).reduce((n,s)=>n+(Array.isArray(s.recallHistory)?s.recallHistory.filter(x=>x?.at&&new Date(x.at).toLocaleDateString("pt-BR")===today).length:0),0);
 }
 function showReview() {
+  dashboardReset();
   view = "review";
   refreshNav();
   const entries=STUDY_TICKETS.map(i=>({l:L[i],i,s:data.sessions[i]}));
@@ -2463,17 +2465,21 @@ function showReview() {
 }
 function bind() {
   $("sidebar").onclick = (e) => {
+    if(e.target.closest("[data-cyber-prep-nav]")) {showCyberPrimer();return;}
     const b = e.target.closest("[data-lesson]");
     if (b) openLesson(Number(b.dataset.lesson));
   };
   $("menuToggle").onclick = () => $("sidebar").classList.toggle("open");
+  $("homeBtn").onclick = dashboardOpen;
+  $("focusToggle").onclick = toggleStudyFocus;
   $("journalBtn").onclick = showJournal;
   $("reviewBtn").onclick = showReview;
   $("startBtn").onclick = welcome;
   $("cloudBtn").onclick = showCloud;
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("overlay").hidden) closeModal();
+    else if(e.key === "Escape" && document.body.classList.contains("study-focus")) toggleStudyFocus();
   });
-  openLesson(unlocked(Number(data.last)) ? Number(data.last) : 0);
+  dashboardOpen();
   if (!data.teamIntroSeen) welcome();
 }

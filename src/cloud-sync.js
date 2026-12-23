@@ -224,6 +224,8 @@ async function syncCloud(initial = false) {
       }
       refreshNav();
     } else if (changed && view === "journal") renderJournal();
+    else if(changed && view === "home") dashboardOpen(true);
+    else if(changed && view === "progress") dashboardProgress(true);
     if (cloudConflicts.size)
       showToast(
         "Há versões diferentes de um ticket. Abra Nuvem para escolher.",
@@ -282,6 +284,8 @@ async function cloudActivate(authSession) {
     await syncCloud(true);
     refreshNav();
     if (view === "lesson") renderLesson();
+    else if(view === "home") dashboardOpen(true);
+    else if(view === "progress") dashboardProgress(true);
   } finally {
     cloudActivating = false;
   }
