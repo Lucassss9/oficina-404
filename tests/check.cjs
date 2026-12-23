@@ -1,0 +1,84 @@
+const fs = require("node:fs"),
+  vm = require("node:vm");
+const source = fs.readFileSync("index.html", "utf8");
+const script = [...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const context = { console, atob, Date };
+vm.createContext(context);
+vm.runInContext(
+  script +
+    "\nglobalThis.api={L,TRACKS,grade,executeJava,parseJava,wsEqual,fireDecision,sameSQL,makeTicketId};",
+  context,
+);
+const a = context.api;
+console.log(
+  "Tickets:",
+  a.L.length,
+  "Tracks:",
+  a.TRACKS.map((t) => t.name).join(", "),
+);
+let errors = [];
+for (const [i, l] of a.L.entries()) {
+  for (const q of [l.warm, ...l.task.questions, l.verify.question]) {
+    const answer = Array.isArray(q.answer) ? q.answer[0] : q.answer;
+    if (!a.grade(q, answer).ok)
+      errors.push(`${i + 1} ${l.title}: answer ${q.prompt}`);
+  }
+  const w = l.task.workspace;
+  if (w?.kind === "java" || w?.kind === "debug") {
+    try {
+      const ast = a.parseJava(w.answer);
+      for (const test of w.tests) {
+        try {
+          const result = a.executeJava(ast, test.args || {}, w.types || {});
+          if (
+            test.error ||
+            !a.wsEqual(result.value, test.expected) ||
+            (test.fields &&
+              !Object.entries(test.fields).every(([k, v]) =>
+                a.wsEqual(result.vars[k], v),
+              ))
+          )
+            errors.push(
+              `${i + 1} ${l.title} ${test.name}: actual ${JSON.stringify(result)} expected ${JSON.stringify(test.expected)}`,
+            );
+        } catch (err) {
+          if (!test.error || !err.message.includes(test.error))
+            errors.push(`${i + 1} ${l.title} ${test.name}: ${err.message}`);
+        }
+      }
+      console.log("Java validated", i + 1, l.title);
+    } catch (err) {
+      errors.push(`${i + 1} Parse ${l.title}: ${err.message}`);
+    }
+  }
+}
+async function main() {
+  const init = require("../vendor/sql-wasm.js");
+  const SQL = await init({
+    wasmBinary: fs.readFileSync("vendor/sql-wasm.wasm"),
+  });
+  for (const [i, l] of a.L.entries()) {
+    const w = l.task.workspace;
+    if (w?.kind !== "sql") continue;
+    const db = new SQL.Database();
+    try {
+      db.exec(w.schema);
+      const out = db.exec(w.answerSql);
+      const check = w.checkSql ? db.exec(w.checkSql) : out;
+      if (!check.length) errors.push(`${i + 1} SQL no result ${l.title}`);
+      else console.log("SQL validated", i + 1, l.title, JSON.stringify(check));
+    } catch (err) {
+      errors.push(`${i + 1} ${l.title}: ${err.message}`);
+    } finally {
+      db.close();
+    }
+  }
+  if (errors.length) {
+    console.error(errors.join("\n"));
+    process.exitCode = 1;
+  } else console.log("All content and reference solutions passed.");
+}
+main().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
