@@ -1,6 +1,6 @@
 # Oficina 404 — Jornada Dev
 
-Plataforma de aprendizagem criada com apoio de IA para treinar autonomia, lógica, programação Java, cibersegurança e SQL.
+Plataforma de aprendizagem criada integralmente por inteligência artificial (IA), sob direção de Lucas Gabriel, para praticar lógica, programação Java, cibersegurança e SQL.
 
 ## O que tem na Oficina
 
