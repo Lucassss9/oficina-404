@@ -1,0 +1,9 @@
+{
+  "name": "oficina-404",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node tests/check.cjs"
+  }
+}
