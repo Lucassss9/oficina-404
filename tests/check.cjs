@@ -71,6 +71,27 @@ vm.runInContext(`
   console.log("68 new open questions; custom questions, export, import, rejection, scheduling, backup and cloud passed.");
 `,context);
 
+
+vm.runInContext(`
+  data={sessions:{},last:0};
+  { let m=studyOverview();
+  if(m.next!==0||m.done.length||m.aiScores.length||m.solo.length||m.tracks.reduce((n,t)=>n+t.total,0)!==68)throw Error("Empty dashboard metrics");
+  const s=session(0);s.done=true;s.reviewAt="2000-01-01T00:00:00Z";s.completedAt="2026-12-23T18:00:00Z";
+  s.review={status:"approved",overallScore:88,criteria:REVIEW_CRITERIA.map((c,i)=>({id:c.id,score:80+i}))};
+  s.reviewHistory=[{...s.review,importedAt:s.completedAt,submission:{autoavaliacao:SELF_ITEMS.map(()=>({resposta:SELF_OPTIONS[0]}))}}];
+  m=studyOverview();
+  if(m.done.length!==1||m.due.length!==1||m.next!==21||m.aiScores[0].score!==88||m.solo.length!==1||!m.solo[0].solo)throw Error("Dashboard data derivation");
+  const cyber=session(10);cyber.cursor=1;cyber.maxStage=1;data.last=10;
+  m=studyOverview();if(m.next!==10)throw Error("Resume selected track failed");
+  s.lastReview={awaitingAI:true};m=studyOverview();if(m.due.length!==0||m.waiting.length!==1)throw Error("Pending recall double counted");
+  s.lastReview={awaitingAI:false,aiReview:{score:75}};
+  s.recallHistory=[{at:s.completedAt,confidence:"help",aiReview:{score:75,status:"needs_revision"}}];
+  m=studyOverview();if(m.recallScores.length!==1||m.recallScores[0].score!==75||m.solo.length!==2||m.solo[1].solo)throw Error("Recall evidence missing");
+  if(!scorePlot(m.aiScores,"Test").includes("88")||!dashboardTracks(m.tracks,true).includes("Mapa")&& !dashboardTracks(m.tracks,true).includes("Melhor critério"))throw Error("Dashboard view missing scores");
+  data={sessions:{},last:0};
+  console.log("Dashboard: empty, resume, tracks, due/pending distinction, actual grades and self-reports passed."); }
+`,context);
+
 const a = context.api;
 console.log(
   "Tickets:",
