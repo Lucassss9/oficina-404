@@ -6,7 +6,7 @@ const binary = (p) => fs.readFileSync(path.join(root, p)).toString("base64");
 const safe = (s) => s.replace(/<\/script/gi, "<\\/script");
 const esc = (s) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const styles = ["vendor/codemirror.css", "src/styles.css", "src/workspaces.css"]
+const styles = ["vendor/codemirror.css", "src/styles.css", "src/workspaces.css", "src/cyber-primer.css"]
   .map(load)
   .join("\n");
 const vendor = [
@@ -30,6 +30,8 @@ const app =
     "src/review.js",
     "src/cloud-config.js",
     "src/cloud-sync.js",
+    "src/dashboard.js",
+    "src/cyber-primer.js",
   ]
     .map(load)
     .join("\n;\n") +
