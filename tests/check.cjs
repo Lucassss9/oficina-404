@@ -23,6 +23,19 @@ vm.runInContext(`
   if(recommendedTicket()!==-1 || nextFor(0)!==-1) throw Error("Completed sequence incorrect");
   data={sessions:{},last:0};
   console.log("Study order: 68 unique tickets; prerequisites and saved IDs passed.");
+  const focus=recallFocus({review:{criteria:[{id:"execucao",score:92},{id:"planejamento",score:71,feedback:"Weak"}],nextStudy:"Practice this"}});
+  if(focus.label!=="Planejamento"||focus.practice!=="Practice this"||focus.score!==71)throw Error("AI focus incorrect");
+  const start=Date.parse("2026-12-23T18:00:00Z");
+  let next=recallSchedule(null,true,true,start);
+  if(next.days!==1||next.level!==0||recallDue({reviewAt:next.reviewAt},start))throw Error("First recall schedule");
+  next=recallSchedule(next,true,true,start);if(next.days!==3||next.level!==1)throw Error("Recall interval");
+  next=recallSchedule(next,false,true,start);if(next.days!==1||next.level!==-1)throw Error("Failed recall interval");
+  if(recallQuestion(L[0],{lastReview:{kind:"transfer"}}).kind!=="example")throw Error("Recall variation");
+  data.sessions[0]={...fresh(L[0]),done:true,recallHistory:[{at:"2026-12-23T18:00:00Z"}]};
+  if(validBackup({schema:"oficina404.backup.v1",data}).sessions[0].recallHistory.length!==1)throw Error("Recall backup lost");
+  cloudApply(0,data.sessions[0]);if(data.sessions[0].recallHistory.length!==1)throw Error("Recall sync lost");
+  data={sessions:{},last:0};
+  console.log("AI focus, spaced retrieval, backup and cloud merge passed.");
 `,context);
 
 const a = context.api;

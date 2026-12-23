@@ -2398,53 +2398,103 @@ function showJournal() {
   renderJournal();
   window.scrollTo(0, 0);
 }
+const RECALL_DAYS = [1, 3, 7, 14, 30];
+function recallFocus(s) {
+  const scores = Array.isArray(s.review?.criteria) ? [...s.review.criteria] : [];
+  scores.sort((a,b) => a.score-b.score);
+  const weakest = scores[0];
+  return {
+    label: weakest ? REVIEW_CRITERIA.find(x=>x.id===weakest.id)?.label || "Consolidar" : "Consolidar",
+    score: weakest?.score,
+    feedback: weakest?.feedback || "",
+    practice: s.review?.nextStudy || ""
+  };
+}
+function recallQuestion(l,s) {
+  const last = s.lastReview?.kind;
+  const focus = recallFocus(s).label;
+  const kind = last === "example" ? "transfer" : last === "transfer" ? "example" : focus === "Compreens\u00e3o" ? "example" : "transfer";
+  return kind === "example"
+    ? {kind, question:l.warm, context:l.example.context, code:l.example.code}
+    : {kind, question:l.verify.question, context:l.verify.scenario, code:null};
+}
+function recallSchedule(previous,correct,independent,now=Date.now()) {
+  const old = Number.isInteger(previous?.level) ? Math.max(0,Math.min(RECALL_DAYS.length-1,previous.level)) : -1;
+  const level = correct && independent ? Math.min(RECALL_DAYS.length-1,old+1) : -1;
+  const days = level < 0 ? 1 : RECALL_DAYS[level];
+  return {level,days,reviewAt:new Date(now+days*86400000).toISOString()};
+}
+function recallDue(s,now=Date.now()) {
+  const when=Date.parse(s.reviewAt||s.completedAt||"");
+  return !Number.isFinite(when)||when<=now;
+}
+function recallDate(s) {
+  const d=new Date(s.reviewAt||s.completedAt||Date.now());
+  return Number.isFinite(d.getTime())?d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"Hoje";
+}
+function recallDailyCount(now=new Date()) {
+  const today=now.toLocaleDateString("pt-BR");
+  return Object.values(data.sessions).reduce((n,s)=>n+(Array.isArray(s.recallHistory)?s.recallHistory.filter(x=>x?.at&&new Date(x.at).toLocaleDateString("pt-BR")===today).length:0),0);
+}
 function showReview() {
   view = "review";
   refreshNav();
-  const done = L.map((l, i) => ({ l, i, s: data.sessions[i] }))
-    .filter((e) => e.s?.done)
-    .sort((a, b) => new Date(a.s.reviewAt) - new Date(b.s.reviewAt));
-  $("main").innerHTML =
-    `<div class="view-head"><div><div class="label">Recuperação da memória</div><h1>Revisão ativa</h1><p class="muted">Tente lembrar o conceito e resolver novamente sem reler a explicação. Priorize os assuntos em que sentiu menos segurança.</p></div></div><div class="review-list">${done.length ? done.map(({ l, i, s }) => `<div class="review-row"><div><b>${esc(l.title)}</b><small>${new Date(s.reviewAt) <= new Date() ? "Revisão recomendada agora" : "Revisão disponível"} · autoconfiança ${s.confidence}/5</small></div><button class="small primary" data-review="${i}">Revisar</button></div>`).join("") : '<div class="card card-content">Conclua uma sessão de aprendizagem. Depois, você poderá revisar seus conceitos aqui.</div>'}</div><div class="actions"><button class="secondary" id="returnLesson">Voltar ao treino</button></div>`;
-  document
-    .querySelectorAll("[data-review]")
-    .forEach((b) => (b.onclick = () => openReview(Number(b.dataset.review))));
-  $("returnLesson").onclick = () => openLesson(data.last);
-  window.scrollTo(0, 0);
+  const entries=STUDY_TICKETS.map(i=>({l:L[i],i,s:data.sessions[i]}));
+  const done=entries.filter(e=>e.s?.done).sort((a,b)=>(Date.parse(a.s.reviewAt)||0)-(Date.parse(b.s.reviewAt)||0));
+  const due=done.filter(e=>recallDue(e.s));
+  const pending=entries.filter(e=>!e.s?.done&&e.s?.review?.status==="needs_revision");
+  const cards=(rows)=>rows.map(({l,i,s})=>{
+    const f=recallFocus(s);
+    const tag=recallDue(s)?"Para hoje":"Em "+recallDate(s);
+    return '<div class="review-row recall-row"><div><b>'+esc(ticketNumber(i)+" · "+l.title)+'</b><small>'+esc(tag+" · Foco: "+f.label+(Number.isInteger(f.score)?" ("+f.score+"/100)":""))+'</small>'+(f.practice?'<p class="recall-focus">'+esc(f.practice)+'</p>':'')+'</div><button class="small primary" data-review="'+i+'">Revisar</button></div>';
+  }).join("");
+  $("main").innerHTML='<div class="view-head"><div><div class="label">Mem\u00f3ria e pr\u00e1tica</div><h1>Revis\u00e3o ativa</h1><p class="muted">O Rafa usa o parecer JSON para indicar o ponto mais fraco e o pr\u00f3ximo estudo. Recupere o conceito sem consulta e aplique a recomenda\u00e7\u00e3o.</p></div></div>'+
+    '<div class="recall-summary"><div><b>'+due.length+'</b><span>Para revisar hoje</span></div><div><b>'+recallDailyCount()+'</b><span>Pr\u00e1ticas hoje</span></div><div><b>'+pending.length+'</b><span>Pareceres a corrigir</span></div></div>'+
+    (pending.length?'<h3>Corre\u00e7\u00f5es solicitadas pelo Rafa</h3><div class="review-list">'+pending.map(({l,i,s})=>'<div class="review-row recall-row"><div><b>'+esc(ticketNumber(i)+" · "+l.title)+'</b><small>Ticket ainda n\u00e3o aprovado</small><ul>'+s.review.revisionTasks.map(t=>'<li>'+esc(t)+'</li>').join("")+'</ul></div><button class="small secondary" data-revise-ticket="'+i+'">Corrigir ticket</button></div>').join("")+'</div>':'')+
+    '<h3>Revis\u00f5es para hoje</h3><div class="review-list">'+(due.length?cards(due):'<div class="card card-content">'+(done.length?'Nenhuma revis\u00e3o atrasada. Continue seu pr\u00f3ximo ticket.':'Conclua um ticket com parecer aprovado; o Rafa montar\u00e1 a revis\u00e3o a partir dele.')+'</div>')+'</div>'+
+    (done.length>due.length?'<h3>Pr\u00f3ximas revis\u00f5es</h3><div class="review-list">'+cards(done.filter(e=>!recallDue(e.s)))+'</div>':'')+
+    '<div class="actions"><button class="secondary" id="returnLesson">Voltar ao treino</button></div>';
+  document.querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>openReview(Number(b.dataset.review)));
+  document.querySelectorAll("[data-revise-ticket]").forEach(b=>b.onclick=()=>openLesson(Number(b.dataset.reviseTicket),5));
+  $("returnLesson").onclick=()=>openLesson(data.last);
+  window.scrollTo(0,0);
 }
 function openReview(i) {
-  reviewIndex = i;
-  const l = L[i],
-    s = session(i);
-  openModal(
-    `<div class="label">Revisão sem consulta</div><h2 id="modalTitle">${esc(l.title)}</h2><p>${esc(l.verify.scenario)}</p>${questionView(l.verify.question, "", "reviewAnswer")}${textArea("reviewWhy", "Explique como chegou a essa resposta.", "")}<div class="actions"><button class="primary" id="gradeReview">Conferir</button><button class="secondary" id="exitReview">Fechar</button></div><div class="feedback" id="feedback"></div>`,
-  );
-  $("exitReview").onclick = closeModal;
-  $("gradeReview").onclick = () => {
-    const answer = $("reviewAnswer").value,
-      why = $("reviewWhy").value;
-    if (!isThought(why)) {
-      feedback("Registre como pensou.", "bad");
-      return;
-    }
-    const result = grade(l.verify.question, answer);
-    if (result.ok) {
-      s.reviewAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-      s.lastReview = { at: new Date().toISOString(), answer, why };
-      persist();
-      feedback(
-        "Resposta correta. Revisão registrada para daqui a três dias.",
-        "good",
-      );
-      showToast("Revisão salva.");
-    } else {
-      feedback(
-        result.message ||
-          "Ainda não confere. Tente lembrar como o conceito funciona.",
-        "bad",
-      );
-    }
+  if(!data.sessions[i]?.done)return;
+  reviewIndex=i;
+  const l=L[i],s=session(i),focus=recallFocus(s),item=recallQuestion(l,s);
+  let finished=false;
+  openModal('<div class="label">Revis\u00e3o sem consulta · '+esc(ticketNumber(i))+'</div><h2 id="modalTitle">'+esc(l.title)+'</h2>'+
+    '<div class="info"><strong>Foco do Rafa: '+esc(focus.label)+(Number.isInteger(focus.score)?" ("+focus.score+"/100)":"")+'</strong></div>'+
+    '<p>'+esc(item.context||"")+'</p>'+codeView(item.code)+questionView(item.question,"","reviewAnswer")+
+    textArea("reviewWhy","Explique a regra e como chegou a essa resposta.","")+
+    (focus.practice?'<div class="info"><strong>Pr\u00f3ximo estudo do parecer</strong>'+esc(focus.practice)+'</div>'+textArea("reviewPractice","Registre como aplicou ou o que tentaria para cumprir essa recomenda\u00e7\u00e3o.",""):'')+
+    '<label class="criteria-row recall-confidence"><span>Como resolveu?</span><select id="recallConfidence"><option value="">Selecione...</option><option value="solo">Sem consulta</option><option value="help">Com consulta ou ajuda</option></select></label>'+
+    '<p class="stage-note">A resposta objetiva \u00e9 corrigida automaticamente. Sua explica\u00e7\u00e3o e a pr\u00e1tica livre ficam salvas para refletir, n\u00e3o recebem nota artificial.</p>'+
+    '<div class="actions"><button class="primary" id="gradeReview">Conferir e salvar</button><button class="secondary" id="forgotReview">N\u00e3o consegui lembrar</button><button class="secondary" id="exitReview">Fechar</button></div><div class="feedback" id="feedback"></div><div id="recallAfter"></div>');
+  const finish=(forgot)=>{
+    if(finished)return;
+    const answer=$("reviewAnswer").value,why=$("reviewWhy").value,practice=$("reviewPractice")?.value||"",confidence=forgot?"forgot":$("recallConfidence").value;
+    if(!forgot&&(!answer.trim()||!isThought(why)||!confidence||(focus.practice&&!isThought(practice)))){feedback("Registre a resposta, o racioc\u00ednio, a pr\u00e1tica e se usou ajuda.","bad");return}
+    const result=forgot?{ok:false}:grade(item.question,answer);
+    const schedule=recallSchedule(s.lastReview,result.ok,confidence==="solo");
+    const record={at:new Date().toISOString(),kind:item.kind,question:item.question.prompt,answer,why,practice,focus:focus.label,nextStudy:focus.practice,correct:Boolean(result.ok),confidence,level:schedule.level};
+    s.lastReview=record;
+    s.recallHistory=[...(Array.isArray(s.recallHistory)?s.recallHistory:[]),record].slice(-50);
+    s.reviewAt=schedule.reviewAt;
+    finished=true;
+    $("gradeReview").disabled=true;$("forgotReview").disabled=true;
+    persist();
+    feedback(result.ok?"Resposta objetiva correta. "+(confidence==="solo"?"Boa recupera\u00e7\u00e3o sem consulta.":"Pratique novamente sem consulta."):"Ainda precisa consolidar. Revise o conceito e tente lembrar novamente.",""+(result.ok?"good":"bad"));
+    $("recallAfter").innerHTML='<div class="review-outcome"><h3>Pr\u00f3xima revis\u00e3o: '+esc(recallDate(s))+' (em '+schedule.days+(schedule.days===1?' dia':' dias')+')</h3>'+(focus.feedback?'<p><b>Feedback original da IA:</b> '+esc(focus.feedback)+'</p>':'')+'<p>O registro foi salvo. Se quiser, releia o ticket para consolidar esse ponto.</p><div class="actions"><button class="small secondary" id="recallRelearn">Rever o ticket</button><button class="small secondary" id="recallSend">Baixar revis\u00e3o para IA</button><button class="small ghost" id="recallBack">Voltar \u00e0s revis\u00f5es</button></div></div>';
+    $("recallSend").onclick=()=>downloadJSON({schema:"oficina404.recall.v1",ticketId:makeTicketId(i),titulo:l.title,contexto:item.context||"",codigoFornecido:item.code||null,respostaEsperada:item.question.answer,parecerOriginal:{focus:focus.label,feedback:focus.feedback,nextStudy:focus.practice},revisao:record,instructionForChatGPT:"Avalie a explica\u00e7\u00e3o e a pr\u00e1tica de revis\u00e3o com base no enunciado e no parecer original. Diga o que o aluno compreendeu, o que precisa corrigir e sugira um exerc\u00edcio curto sem entregar a solu\u00e7\u00e3o. Responda em portugu\u00eas simples, sem alterar a nota do ticket original."},makeTicketId(i)+"-revisao.json");
+    $("recallRelearn").onclick=()=>openLesson(i,0);
+    $("recallBack").onclick=()=>{closeModal();showReview()};
+    showToast("Revis\u00e3o salva.");
   };
+  $("exitReview").onclick=()=>{closeModal();showReview()};
+  $("gradeReview").onclick=()=>finish(false);
+  $("forgotReview").onclick=()=>finish(true);
 }
 function bind() {
   $("sidebar").onclick = (e) => {

@@ -540,6 +540,7 @@ function validBackup(candidate) {
       "reviewRequested",
       "completedAt",
       "lastReview",
+      "recallHistory",
     ])
       if (Object.hasOwn(value, name)) base[name] = value[name];
     if (
@@ -583,10 +584,14 @@ async function importBackup(file) {
     showToast(error.message);
   }
 }
+function recallHistoryMarkup(s) {
+  if (!Array.isArray(s.recallHistory) || !s.recallHistory.length) return "";
+  return '<details class="review-history-details"><summary>'+s.recallHistory.length+' revis\u00f5es de mem\u00f3ria</summary>'+[...s.recallHistory].reverse().map(x=>'<div class="review-outcome"><b>'+esc(new Date(x.at).toLocaleDateString("pt-BR")+" · "+(x.correct?"Correta":"A revisar")+" · "+(x.focus||""))+'</b><p>'+esc(x.question||"")+'</p><p><b>Resposta:</b> '+esc(x.answer||"")+'</p><p><b>Racioc\u00ednio:</b> '+esc(x.why||"")+'</p>'+(x.practice?'<p><b>Pr\u00e1tica:</b> '+esc(x.practice)+'</p>':'')+'</div>').join("")+'</details>';
+}
 function exportJournal() {
   let output = "# Caderno da Oficina 404\n\n";
-  L.forEach((l, i) => {
-    const s = data.sessions[i];
+  STUDY_TICKETS.forEach(i => {
+    const l=L[i], s=data.sessions[i];
     if (!s) return;
     output += `## ${makeTicketId(i)} · ${l.title}\n\n`;
     const section = (name, value) => {
@@ -603,6 +608,7 @@ function exportJournal() {
       );
     section("Verificação", s.verifyWhy);
     l.reflection.forEach((name, j) => section(name, s.reflections[j]));
+    for(const x of (Array.isArray(s.recallHistory)?s.recallHistory:[])) section("Revisao "+new Date(x.at).toLocaleDateString("pt-BR"),String(x.question||"")+"\n\nResposta: "+String(x.answer||"")+"\n\nRaciocinio: "+String(x.why||"")+"\n\nPratica: "+String(x.practice||""));
     for (const [n, review] of (s.reviewHistory || []).entries()) {
       section(
         `Parecer ${n + 1} (${review.overallScore}/100)`,
@@ -643,7 +649,7 @@ function renderJournal() {
         e.s.pendingReview),
   );
   $("main").innerHTML =
-    `<div class="view-head"><div><div class="label">Meu histórico de aprendizagem</div><h1>Caderno da Oficina</h1><p class="muted">Seus planos, exercícios, reflexões, testes e pareceres ficam registrados por ticket.</p></div><div class="backup-actions"><button class="secondary" id="exportNotes" ${entries.length ? "" : "disabled"}>Exportar notas</button><button class="secondary" id="backupExport">Baixar backup JSON</button><button class="secondary" id="backupImport">Restaurar backup</button><input type="file" accept=".json,application/json" id="backupFile"></div></div><div class="journal-grid">${entries.length ? entries.map(({ l, i, s }) => `<article class="journal-card"><div class="label">${esc(TRACKS[l.track].name)} · ${s.done ? "Concluído" : s.pendingReview ? "Em revisão" : "Em andamento"}</div><h3>${esc(l.title)}</h3>${s.review ? `<p><strong>Parecer IA: ${s.review.overallScore}/100 · ${s.review.status === "approved" ? "Aprovado" : "Revisão solicitada"}</strong></p><p>${esc(s.review.summary)}</p>` : ""}${s.notes ? `<div class="label" style="margin-top:10px">Anotações</div><p>${esc(s.notes)}</p>` : ""}${s.warmWhy ? `<div class="label">Compreensão</div><p>${esc(s.warmWhy)}</p>` : ""}${s.plan ? `<div class="label">Meu plano</div><p>${esc(s.plan)}</p>` : ""}${s.verifyWhy ? `<div class="label">Como verifiquei</div><p>${esc(s.verifyWhy)}</p>` : ""}${s.reflections?.map((v, j) => (v ? `<div class="label">${esc(l.reflection[j])}</div><p>${esc(v)}</p>` : "")).join("") || ""}${reviewHistoryMarkup(s)}<button class="small secondary" data-open-journal="${i}">Abrir ticket</button>${s.pendingReview ? `<button class="small secondary" data-reopen-review="${i}">Acessar revisão</button>` : ""}</article>`).join("") : '<div class="card card-content">Comece um ticket e registre seus pensamentos. Eles aparecem aqui automaticamente.</div>'}</div>`;
+    `<div class="view-head"><div><div class="label">Meu histórico de aprendizagem</div><h1>Caderno da Oficina</h1><p class="muted">Seus planos, exercícios, reflexões, testes e pareceres ficam registrados por ticket.</p></div><div class="backup-actions"><button class="secondary" id="exportNotes" ${entries.length ? "" : "disabled"}>Exportar notas</button><button class="secondary" id="backupExport">Baixar backup JSON</button><button class="secondary" id="backupImport">Restaurar backup</button><input type="file" accept=".json,application/json" id="backupFile"></div></div><div class="journal-grid">${entries.length ? entries.map(({ l, i, s }) => `<article class="journal-card"><div class="label">${esc(TRACKS[l.track].name)} · ${s.done ? "Concluído" : s.pendingReview ? "Em revisão" : "Em andamento"}</div><h3>${esc(l.title)}</h3>${s.review ? `<p><strong>Parecer IA: ${s.review.overallScore}/100 · ${s.review.status === "approved" ? "Aprovado" : "Revisão solicitada"}</strong></p><p>${esc(s.review.summary)}</p>` : ""}${s.notes ? `<div class="label" style="margin-top:10px">Anotações</div><p>${esc(s.notes)}</p>` : ""}${s.warmWhy ? `<div class="label">Compreensão</div><p>${esc(s.warmWhy)}</p>` : ""}${s.plan ? `<div class="label">Meu plano</div><p>${esc(s.plan)}</p>` : ""}${s.verifyWhy ? `<div class="label">Como verifiquei</div><p>${esc(s.verifyWhy)}</p>` : ""}${s.reflections?.map((v, j) => (v ? `<div class="label">${esc(l.reflection[j])}</div><p>${esc(v)}</p>` : "")).join("") || ""}${reviewHistoryMarkup(s)}${recallHistoryMarkup(s)}<button class="small secondary" data-open-journal="${i}">Abrir ticket</button>${s.pendingReview ? `<button class="small secondary" data-reopen-review="${i}">Acessar revisão</button>` : ""}</article>`).join("") : '<div class="card card-content">Comece um ticket e registre seus pensamentos. Eles aparecem aqui automaticamente.</div>'}</div>`;
   $("exportNotes").onclick = exportJournal;
   $("backupExport").onclick = exportBackup;
   $("backupImport").onclick = () => $("backupFile").click();

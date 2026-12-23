@@ -100,6 +100,7 @@ function cloudApply(id, payload) {
     "reviewRequested",
     "completedAt",
     "lastReview",
+    "recallHistory",
   ])
     if (Object.hasOwn(payload, key)) merged[key] = payload[key];
   if (
