@@ -38,6 +38,39 @@ vm.runInContext(`
   console.log("AI focus, spaced retrieval, backup and cloud merge passed.");
 `,context);
 
+
+vm.runInContext(`
+  if(OPEN_RECALL_BANK.length!==L.length||new Set(OPEN_RECALL_BANK).size!==68||OPEN_RECALL_BANK.some(x=>x.length<40))throw Error("Open question coverage incorrect");
+  data={sessions:{},last:0};
+  const s=session(0),custom={criterion:"execucao",prompt:"Em uma loja nova, explique como validar uma compra com saldo insuficiente."};
+  s.done=true;s.review={status:"approved",overallScore:86,criteria:[{id:"execucao",score:75}],recallQuestions:normalizeRecallQuestions([custom])};
+  if(openRecallPrompt(0,s).prompt!==custom.prompt)throw Error("Personalized question not used");
+  if(openRecallPrompt(1,session(1)).prompt!==OPEN_RECALL_BANK[1])throw Error("Fallback question wrong");
+  const r={at:"2026-12-23T18:00:00Z",reviewId:"sample",question:custom.prompt,answer:"Prevejo o saldo e verifico a regra.",why:"O saldo deve cobrir o preço.",confidence:"solo",awaitingAI:true,previousLevel:0};
+  s.lastReview=r;s.recallHistory=[r];
+  const report=recallReport(0,r);
+  if(report.schema!=="oficina404.recall.submission.v2"||report.outputSchema.reviewId!=="sample"||report.revisao.resposta!==r.answer)throw Error("Incorrect recall export");
+  const approval={...report.outputSchema,status:"approved",score:87,feedback:"Explicou a condição de saldo com clareza.",nextStudy:"Teste os valores iguais e insuficientes.",nextQuestion:"Num sistema de reservas com três vagas, proponha os casos de teste."};
+  function reject(fn,label){let threw=false;try{fn()}catch{threw=true}if(!threw)throw Error("Accepted "+label);}
+  reject(()=>validateRecallReport(JSON.stringify({...approval,reviewId:"other"}),0,r),"wrong revision");
+  reject(()=>validateRecallReport(JSON.stringify({...approval,ticketId:"OF404-002"}),0,r),"wrong ticket");
+  reject(()=>validateRecallReport(JSON.stringify({...approval,score:79}),0,r),"low approval");
+  reject(()=>validateRecallReport(JSON.stringify({...approval,nextQuestion:r.question}),0,r),"same question");
+  const updated=finishRecallAI(0,JSON.stringify(approval));
+  if(updated.awaitingAI||updated.level!==1||s.review.overallScore!==86||s.recallHistory[0].aiReview.score!==87)throw Error("Approval did not preserve ticket and schedule");
+  if(openRecallPrompt(0,s).prompt!==approval.nextQuestion)throw Error("Adaptive next question not selected");
+  reject(()=>finishRecallAI(0,JSON.stringify(approval)),"duplicate import");
+  s.lastReview={...r,reviewId:"second",confidence:"help",previousLevel:2};
+  s.recallHistory.push(s.lastReview);
+  const weak=finishRecallAI(0,JSON.stringify({...approval,reviewId:"second",score:63,status:"needs_revision"}));
+  if(weak.level!==-1||weak.correct||s.review.overallScore!==86)throw Error("Revision interval incorrect");
+  const backup=validBackup({schema:"oficina404.backup.v1",data});
+  if(backup.sessions[0].recallHistory[1].aiReview.score!==63)throw Error("AI report lost in backup");
+  cloudApply(0,backup.sessions[0]);if(data.sessions[0].lastReview.aiReview.score!==63)throw Error("AI report lost in sync");
+  data={sessions:{},last:0};
+  console.log("68 new open questions; custom questions, export, import, rejection, scheduling, backup and cloud passed.");
+`,context);
+
 const a = context.api;
 console.log(
   "Tickets:",
