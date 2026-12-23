@@ -44,20 +44,42 @@ const SELF_OPTIONS = [
   "Consegui com ajuda ou pistas",
   "Ainda preciso praticar",
 ];
-function previousInTrack(i) {
-  for (let j = i - 1; j >= 0; j--) if (L[j].track === L[i].track) return j;
-  return -1;
+const STUDY_TRACK_ORDER = [0, 3, 1, 4, 2];
+const STUDY_TICKETS = [
+  1, 22, 2, 3, 4, 24, 23, 5, 25, 6,
+  45, 46, 47, 48, 50, 49,
+  7, 27, 26, 8, 28, 29, 9, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 10, 43, 44,
+  57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68,
+  11, 12, 53, 13, 51, 14, 15, 16, 55, 17, 18, 52, 19, 20, 54, 21, 56
+].map(id => id - 1);
+function trackTickets(t) {
+  return STUDY_TICKETS.filter(i => L[i]?.track === t);
+}
+function ticketNumber(i) {
+  return String(STUDY_TICKETS.indexOf(i) + 1).padStart(2, "0");
+}
+function sprintNumber(t) {
+  return STUDY_TRACK_ORDER.indexOf(t) + 1;
+}
+function hasStarted(i) {
+  const s = data.sessions[i];
+  return Boolean(s && (s.done || s.pendingReview || s.review || s.maxStage > 0 || s.cursor > 0 ||
+    s.warm || s.warmWhy || s.application || s.plan || s.notes || s.verify || s.verifyWhy ||
+    s.workspace || s.answers?.some(Boolean) || s.reflections?.some(Boolean)));
 }
 function unlocked(i) {
   if (!L[i]) return false;
-  if (data.sessions[i]?.done) return true;
-  const previous = previousInTrack(i);
-  return previous < 0 || Boolean(data.sessions[previous]?.done);
+  if (hasStarted(i)) return true;
+  const ordered = trackTickets(L[i].track);
+  const pos = ordered.indexOf(i);
+  return pos >= 0 && ordered.slice(0, pos).every(j => data.sessions[j]?.done);
+}
+function recommendedTicket() {
+  return STUDY_TICKETS.find(i => !data.sessions[i]?.done && unlocked(i)) ?? -1;
 }
 function nextFor(i) {
-  const next = L.findIndex((l, j) => j > i && l.track === L[i].track);
-  if (next >= 0 && unlocked(next)) return next;
-  return L.findIndex((_, j) => !data.sessions[j]?.done && unlocked(j));
+  const sameTrack = trackTickets(L[i].track).find(j => !data.sessions[j]?.done && unlocked(j));
+  return sameTrack ?? recommendedTicket();
 }
 function selfSetup(s) {
   if (!s.selfAssessment) s.selfAssessment = {};
@@ -608,7 +630,7 @@ function exportJournal() {
 function renderJournal() {
   view = "journal";
   refreshNav();
-  const entries = L.map((l, i) => ({ l, i, s: data.sessions[i] })).filter(
+  const entries = STUDY_TICKETS.map(i => ({ l: L[i], i, s: data.sessions[i] })).filter(
     (e) =>
       e.s &&
       (e.s.notes?.trim() ||

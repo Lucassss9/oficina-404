@@ -1922,3 +1922,10 @@ select:focus-visible {
 .mentor-speech strong {
   color: var(--amber);
 }
+
+.study-route { margin: 10px 10px 16px; padding: 12px; border: 1px solid #ffc56b44; border-radius: 8px; background: #1e2233; color: #f1e7d6; }
+.study-route .label { color: #ffc56b; font-size: 10px; letter-spacing: .06em; }
+.study-next { display: block; width: 100%; margin: 8px 0; text-align: left; color: #ffc56b; border: 1px solid #ffc56b55; background: #161824; white-space: normal; box-shadow: none; padding: 9px; }
+.study-next span, .study-next strong { display: block; line-height: 1.45; }
+.study-next span, .study-route small { font-size: 11px; color: #c4c8d6; }
+.ticket-ref { font-size: 10px; font-weight: 400; margin-left: 5px; opacity: .75; }

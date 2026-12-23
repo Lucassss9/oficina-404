@@ -9,6 +9,22 @@ vm.runInContext(
     "\nglobalThis.api={L,TRACKS,grade,executeJava,parseJava,wsEqual,fireDecision,sameSQL,makeTicketId};",
   context,
 );
+
+vm.runInContext(`
+  if (STUDY_TICKETS.length !== L.length || new Set(STUDY_TICKETS).size !== L.length || STUDY_TICKETS.some(i => !L[i])) throw Error("Invalid study sequence");
+  if (STUDY_TRACK_ORDER.flatMap(trackTickets).join(",") !== STUDY_TICKETS.join(",")) throw Error("Incorrect sprint sequence");
+  data={sessions:{},last:0};
+  if (recommendedTicket() !== 0 || unlocked(21)) throw Error("Initial sequence incorrect");
+  data.sessions[0]={done:true};
+  if (recommendedTicket() !== 21 || !unlocked(21) || nextFor(0)!==21) throw Error("Prerequisite progression incorrect");
+  data.sessions[1]={maxStage:2,notes:"existing",pendingReview:{submissionId:"persisted"}};
+  if (!unlocked(1) || makeTicketId(1)!=="OF404-002" || ticketNumber(1)!=="03") throw Error("Existing progress lost");
+  for (let i of STUDY_TICKETS) data.sessions[i]={done:true};
+  if(recommendedTicket()!==-1 || nextFor(0)!==-1) throw Error("Completed sequence incorrect");
+  data={sessions:{},last:0};
+  console.log("Study order: 68 unique tickets; prerequisites and saved IDs passed.");
+`,context);
+
 const a = context.api;
 console.log(
   "Tickets:",

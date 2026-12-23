@@ -1780,7 +1780,7 @@ function devAlias() {
   return data.devName?.trim() || "Você";
 }
 function firstTrack(t) {
-  return L.findIndex((x) => x.track === t);
+  return trackTickets(t).find(i => !data.sessions[i]?.done && unlocked(i)) ?? trackTickets(t)[0] ?? 0;
 }
 function showToast(message) {
   clearTimeout(toastTimer);
@@ -1790,21 +1790,21 @@ function showToast(message) {
 }
 function refreshNav() {
   const num = completed(),
-    level = devLevel();
+    level = devLevel(),
+    recommended = recommendedTicket();
   $("score").textContent = String(num * 100);
   $("devNameHud").textContent = devAlias();
   $("devLevel").textContent = "Nível " + level;
   $("sidebar").innerHTML =
-    `<div class="side-head"><div class="dev-rank"><span class="dev-icon">DEV</span><div><b>${esc(devAlias())}</b><div class="mentor-role">Dev da Oficina</div></div></div><div class="label">Nível ${level} · EXP de treino</div><strong>${num * 100} XP</strong><div class="progress"><i style="width:${(100 * num) / L.length}%"></i></div><div class="rank-line">${num}/${L.length} tickets concluídos · Jornada de autonomia</div></div>${TRACKS.map(
-      (track, t) => {
-        const units = L.map((l, i) => ({ l, i })).filter(
-          (x) => x.l.track === t,
-        );
-        return `<div class="track-title"><span>SPRINT ${t + 1} · ${esc(track.name)}</span><span>${units.filter((x) => data.sessions[x.i]?.done).length}/${units.length}</span></div>${units.map(({ l, i }) => `<button class="lesson-link ${view === "lesson" && i === current ? "active" : ""} ${data.sessions[i]?.done ? "complete" : ""}" data-lesson="${i}" ${unlocked(i) ? "" : "disabled"}><span class="num">${String(i + 1).padStart(2, "0")}</span><span>${esc(l.title)}</span><span class="status">${data.sessions[i]?.done ? "✓" : unlocked(i) ? "›" : "·"}</span></button>`).join("")}`;
+    `<div class="side-head"><div class="dev-rank"><span class="dev-icon">DEV</span><div><b>${esc(devAlias())}</b><div class="mentor-role">Dev da Oficina</div></div></div><div class="label">Nível ${level} · EXP de treino</div><strong>${num * 100} XP</strong><div class="progress"><i style="width:${(100 * num) / L.length}%"></i></div><div class="rank-line">${num}/${L.length} tickets concluídos · Jornada de autonomia</div></div>${recommended >= 0 ? `<div class="study-route"><div class="label">SEQUÊNCIA RECOMENDADA</div><button class="study-next" data-lesson="${recommended}"><span>Próximo passo · ${ticketNumber(recommended)}/${L.length}</span><strong>${esc(L[recommended].title)} ›</strong></button><small>Fundamentos → lógica → Java → SQL → ciber.</small></div>` : '<div class="study-route">Trilha completa!</div>'}${STUDY_TRACK_ORDER.map(
+      (t) => {
+        const track = TRACKS[t];
+        const units = trackTickets(t).map(i => ({ l: L[i], i }));
+        return `<div class="track-title"><span>SPRINT ${sprintNumber(t)} · ${esc(track.name)}</span><span>${units.filter((x) => data.sessions[x.i]?.done).length}/${units.length}</span></div>${units.map(({ l, i }) => `<button class="lesson-link ${view === "lesson" && i === current ? "active" : ""} ${data.sessions[i]?.done ? "complete" : ""}" data-lesson="${i}" ${unlocked(i) ? "" : "disabled"}><span class="num">${ticketNumber(i)}</span><span>${esc(l.title)}</span><span class="status">${data.sessions[i]?.done ? "✓" : unlocked(i) ? "›" : "·"}</span></button>`).join("")}`;
       },
     ).join(
       "",
-    )}<div class="side-caption">Os tickets avançam dentro de cada sprint. Você pode começar por qualquer uma das três trilhas.</div>`;
+    )}<div class="side-caption">Siga a numeração de 01 a 68. As cinco trilhas podem ser estudadas em paralelo; cada uma tem pré-requisitos próprios.</div>`;
 }
 function openLesson(i, requested = null) {
   if (!unlocked(i)) return;
@@ -1833,7 +1833,7 @@ function closeModal() {
 }
 function welcome() {
   openModal(
-    `<div class="label">ONBOARDING · OFICINA 404</div><h2 id="modalTitle">Bem-vindo ao time, dev.</h2><div class="intro-mentor">${portrait()}<div><div class="mentor-role">RAFA · TECH LEAD</div><p>Eu vou acompanhar sua jornada. A ideia é você ganhar confiança para entender requisitos, testar hipóteses, construir soluções e aprender tecnologias por conta própria.</p></div></div><div class="dev-name-field"><label for="devAliasInput">Como você quer ser chamado na equipe? (opcional)</label><input id="devAliasInput" maxlength="30" placeholder="Seu apelido" value="${esc(data.devName || "")}"></div><div class="welcome-stages">${["Entender a ideia", "Acompanhar um exemplo e prever", "Identificar onde aplicar", "Resolver um ticket com seu plano", "Testar outra situação", "Fazer a retrospectiva"].map((v, i) => `<div><b>${i + 1}</b>${v}</div>`).join("")}</div><p class="stage-note">Cada ticket tem uma bancada própria, testes e reflexão. A avaliação rigorosa das respostas abertas acontece por parecer JSON do ChatGPT, importado na Oficina. Fechar um ticket aprovado rende 100 XP de treino.</p><div class="welcome-choice"><button class="primary" id="beginBtn">${completed() ? "Continuar meu sprint" : "Começar onboarding"}</button><button class="secondary" id="javaTrack">Java</button><button class="secondary" id="cyberTrack">Ciber do zero</button><button class="secondary" id="logicTrack">Lógica</button><button class="secondary" id="sqlTrack">SQL</button></div><div class="actions"><button class="small ghost" id="closeWelcome">Voltar à Oficina</button></div>`,
+    `<div class="label">ONBOARDING · OFICINA 404</div><h2 id="modalTitle">Bem-vindo ao time, dev.</h2><div class="intro-mentor">${portrait()}<div><div class="mentor-role">RAFA · TECH LEAD</div><p>Eu vou acompanhar sua jornada. A ideia é você ganhar confiança para entender requisitos, testar hipóteses, construir soluções e aprender tecnologias por conta própria.</p></div></div><div class="dev-name-field"><label for="devAliasInput">Como você quer ser chamado na equipe? (opcional)</label><input id="devAliasInput" maxlength="30" placeholder="Seu apelido" value="${esc(data.devName || "")}"></div><div class="welcome-stages">${["Entender a ideia", "Acompanhar um exemplo e prever", "Identificar onde aplicar", "Resolver um ticket com seu plano", "Testar outra situação", "Fazer a retrospectiva"].map((v, i) => `<div><b>${i + 1}</b>${v}</div>`).join("")}</div><p class="stage-note">Cada ticket tem uma bancada própria, testes e reflexão. A avaliação rigorosa das respostas abertas acontece por parecer JSON do ChatGPT, importado na Oficina. Fechar um ticket aprovado rende 100 XP de treino.</p><div class="welcome-choice"><button class="primary" id="beginBtn">${completed() ? "Seguir sequência recomendada" : "Começar trilha recomendada"}</button><button class="secondary" id="logicTrack">Lógica</button><button class="secondary" id="javaTrack">Java</button><button class="secondary" id="sqlTrack">SQL</button><button class="secondary" id="cyberTrack">Ciber do zero</button></div><div class="actions"><button class="small ghost" id="closeWelcome">Voltar à Oficina</button></div>`,
   );
   const saveProfile = () => {
     data.devName = $("devAliasInput").value.trim();
@@ -1845,7 +1845,7 @@ function welcome() {
     saveProfile();
     openLesson(i);
   };
-  $("beginBtn").onclick = () => begin(unlocked(data.last) ? data.last : 0);
+  $("beginBtn").onclick = () => begin(recommendedTicket() >= 0 ? recommendedTicket() : (unlocked(data.last) ? data.last : 0));
   $("javaTrack").onclick = () => begin(firstTrack(1));
   $("cyberTrack").onclick = () => begin(firstTrack(2));
   $("logicTrack").onclick = () => begin(firstTrack(3));
@@ -1880,7 +1880,7 @@ function renderLesson() {
         ? "Ticket fechado! Você registrou a sua maneira de resolver e já pode ir para o próximo. Também pode voltar e revisar quando precisar."
         : MENTOR_LINES[stage];
   $("main").innerHTML =
-    `<div class="lesson-header"><div><div class="label">SPRINT ${l.track + 1} · ${esc(track.name)} · TICKET ${String(current + 1).padStart(2, "0")}</div><h1>${esc(l.title)}</h1><p>${esc(l.goal)}</p></div><div class="badge">${s.done ? "✓ TICKET FECHADO" : "ETAPA " + (stage + 1) + " / 6"}</div></div><nav class="stage-strip" aria-label="Etapas do ticket">${STAGES.map((name, i) => `<button class="stage-btn ${stage === i ? "current" : ""} ${i < stage || s.done ? "past" : ""}" data-stage="${i}" ${i > s.maxStage ? "disabled" : ""}><span class="stage-num">${i < stage || s.done ? "✓" : i + 1}</span><span>${name}</span></button>`).join("")}</nav><div class="columns"><section class="card lesson-card"><div class="card-head"><div><div class="ticket-kicker">Ticket #${String(current + 1).padStart(2, "0")} · Atribuído a você</div><h2>Etapa ${stage + 1} de 6 · ${STAGES[stage]}</h2></div><span class="label">${["Conceito", "Compreensão", "Aplicação", "Desafio", "Transferência", "Retrospectiva"][stage]}</span></div><div class="card-content content" id="stageContent"></div></section><aside class="workspace-stack"><section class="card lead-card"><div class="mentor-head">${portrait()}<div><div class="mentor-role">TECH LEAD</div><div class="mentor-name">Rafa</div><div class="mentor-status"><i></i> Na sua squad</div></div></div><div class="mentor-speech"><strong>${esc(devAlias() === "Você" ? "Dev" : devAlias())},</strong> ${esc(message)}<span class="tiny">ORIENTAÇÃO · ETAPA ${stage + 1}</span></div></section><section class="card workspace-card"><div class="card-head"><h2>Meu caderno de dev</h2><span class="label">Salvo localmente</span></div><div class="card-content notepad"><label for="notes" class="stage-note">Anote dúvidas, fatos, cálculos e descobertas do ticket.</label><textarea id="notes" placeholder="O que sei? O que falta descobrir? O que testei?..."></textarea><div class="meta">As anotações ficam disponíveis em Caderno.</div><div class="aside-checklist"><div class="label">Checklist do ticket</div><ul><li class="${s.warmPassed ? "done" : ""}">Entendi o exemplo e fiz uma previsão.</li><li class="${s.plan.trim() ? "done" : ""}">Planejei uma forma de resolver.</li><li class="${s.practicePassed ? "done" : ""}">Confirmei a solução inicial.</li><li class="${s.verifyPassed ? "done" : ""}">Usei o conceito em outra situação.</li><li class="${s.done ? "done" : ""}">Fiz minha retrospectiva.</li></ul></div></div></section></aside></div>`;
+    `<div class="lesson-header"><div><div class="label">SPRINT ${sprintNumber(l.track)} · ${esc(track.name)} · TICKET ${ticketNumber(current)}</div><h1>${esc(l.title)}</h1><p>${esc(l.goal)}</p></div><div class="badge">${s.done ? "✓ TICKET FECHADO" : "ETAPA " + (stage + 1) + " / 6"}</div></div><nav class="stage-strip" aria-label="Etapas do ticket">${STAGES.map((name, i) => `<button class="stage-btn ${stage === i ? "current" : ""} ${i < stage || s.done ? "past" : ""}" data-stage="${i}" ${i > s.maxStage ? "disabled" : ""}><span class="stage-num">${i < stage || s.done ? "✓" : i + 1}</span><span>${name}</span></button>`).join("")}</nav><div class="columns"><section class="card lesson-card"><div class="card-head"><div><div class="ticket-kicker">Ticket #${ticketNumber(current)} <span class="ticket-ref">ID ${makeTicketId(current)}</span> · Atribuído a você</div><h2>Etapa ${stage + 1} de 6 · ${STAGES[stage]}</h2></div><span class="label">${["Conceito", "Compreensão", "Aplicação", "Desafio", "Transferência", "Retrospectiva"][stage]}</span></div><div class="card-content content" id="stageContent"></div></section><aside class="workspace-stack"><section class="card lead-card"><div class="mentor-head">${portrait()}<div><div class="mentor-role">TECH LEAD</div><div class="mentor-name">Rafa</div><div class="mentor-status"><i></i> Na sua squad</div></div></div><div class="mentor-speech"><strong>${esc(devAlias() === "Você" ? "Dev" : devAlias())},</strong> ${esc(message)}<span class="tiny">ORIENTAÇÃO · ETAPA ${stage + 1}</span></div></section><section class="card workspace-card"><div class="card-head"><h2>Meu caderno de dev</h2><span class="label">Salvo localmente</span></div><div class="card-content notepad"><label for="notes" class="stage-note">Anote dúvidas, fatos, cálculos e descobertas do ticket.</label><textarea id="notes" placeholder="O que sei? O que falta descobrir? O que testei?..."></textarea><div class="meta">As anotações ficam disponíveis em Caderno.</div><div class="aside-checklist"><div class="label">Checklist do ticket</div><ul><li class="${s.warmPassed ? "done" : ""}">Entendi o exemplo e fiz uma previsão.</li><li class="${s.plan.trim() ? "done" : ""}">Planejei uma forma de resolver.</li><li class="${s.practicePassed ? "done" : ""}">Confirmei a solução inicial.</li><li class="${s.verifyPassed ? "done" : ""}">Usei o conceito em outra situação.</li><li class="${s.done ? "done" : ""}">Fiz minha retrospectiva.</li></ul></div></div></section></aside></div>`;
   $("notes").value = s.notes;
   $("notes").oninput = () => {
     s.notes = $("notes").value;
