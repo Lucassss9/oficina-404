@@ -7,6 +7,9 @@ Plataforma de aprendizagem criada integralmente por inteligência artificial (IA
 - 68 tickets em cinco trilhas, com conceito, exemplo, aplicação, prática, verificação e retrospectiva.
 - Bancadas especializadas: editor Java com testes e debugger didático, SQLite real com editor SQL, terminais simulados, quadro de planejamento, grade lógica, firewall e explorador de projetos.
 - Rafa, tech lead guiado, caderno de estudos e progressão.
+- Introdução opcional de cibersegurança (nível zero): nove microaulas, oito temas básicos, exemplos e terminal fictício. Rascunho local.
+- Painel Hoje com tarefas pendentes, mapa por trilha, histórico de notas reais e modo foco.
+- Revisões abertas com 68 novos cenários e perguntas personalizadas a partir dos pareceres da IA.
 - Avaliação rigorosa por JSON: exporte o envio, anexe-o ao ChatGPT e importe o parecer devolvido. O próximo ticket é liberado após aprovação.
 - Sincronização por conta com Supabase; modo local e backup JSON também disponíveis.
 
